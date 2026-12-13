@@ -10,6 +10,26 @@
 
 ---
 
+## RECUPERADO (13/12/2026): projetor com imagem
+
+Duas correções sobre a imagem `update_stock_624mhz.img`, ambas sem regravar o firmware:
+
+1. **Desligamento ~8 s após o boot:** no Android, `setprop persist.sys.t03_series 0; setprop persist.sys.htc_fanctrl 0` (proteção de ventilador; ver abaixo).
+2. **Tela vazia:** `panel_config.ini` na partição `Reserve0` estava para 1920x1080. Painel é **ZTW269HD720P-V01** (720p). Gravado pelo U-Boot: `fatload`/`mw.b`/`fatwrite sunxi_flash 0:18` (partição 24). Arquivos em `tools/painel/`. Original preservado em `panel_config111.ini` no aparelho.
+
+**Se regravar o firmware ou fizer reset de fábrica, refazer as duas.** Com a proteção desligada, o ventilador não é vigiado.
+
+## Causa do desligamento (13/12/2026, lida no código da imagem)
+
+Proteção do ventilador, em duas partes (`tools/extrair_super.py` + jadx em `services.jar`/`framework.jar`):
+
+1. `android.os.PrjScreen.fan_ctrl()` (iniciada no fim do boot se `persist.sys.t03_series` ou `t08_fan_series` = 1): a cada 2 s lê `/sys/devices/platform/fan_ctrl/debug_fantrl` (contador do tacômetro). Se < 85, faz `persist.sys.htc_fanctrl=1` e zera o contador.
+2. `PhoneWindowManager` (observador do acelerômetro): com a flag em 1, após 3 eventos envia `android.htc.fanctrl`, mostra um aviso e chama `shutdown`.
+
+O vendor da imagem traz `persist.sys.t03_series=1`. **Correção aplicada e confirmada em 13/12/2026 (ventilador girando normalmente):** com o ventilador girando, no console: `setprop persist.sys.t03_series 0; setprop persist.sys.htc_fanctrl 0`. Efeito colateral: o keystone passa a assumir tela 1280x720 (a nativa do painel T08).
+
+Pista de hardware: `github.com/well0nez/allwinner-h713-linux`, `boards/hy300-t08` (perfil nunca testado): ventilador com tacômetro em PH17, painel 1280x720, DDR3 640 MHz, Wi-Fi AIC8801.
+
 ## 1. Sintoma atual (confirmado em 03/10/2026)
 
 | Situação | Comportamento |
